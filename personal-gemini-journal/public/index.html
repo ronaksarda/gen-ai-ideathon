@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Private Journal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(120, 120, 120, 0.2);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(120, 120, 120, 0.35);
+        }
+
+        /* Glass panels */
+        .glass-panel {
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        .dark .glass-panel {
+            background: rgba(17, 17, 21, 0.85);
+            border-color: rgba(255, 255, 255, 0.07);
+        }
+
+        html:not(.dark) .glass-panel {
+            background: rgba(255, 255, 255, 0.88);
+            border-color: rgba(0, 0, 0, 0.08);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+        }
+
+        .glass-card {
+            backdrop-filter: blur(8px);
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .dark .glass-card {
+            background: rgba(17, 17, 21, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            color: #e4e4e7;
+        }
+
+        .dark .glass-card:hover {
+            background: rgba(23, 23, 29, 0.85);
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+
+        html:not(.dark) .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            color: #1e293b;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+
+        html:not(.dark) .glass-card:hover {
+            background: #ffffff;
+            border-color: rgba(0, 0, 0, 0.15);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Ambient floating shapes */
+        .ambient-shape {
+            position: absolute;
+            pointer-events: none;
+            border-radius: 24px;
+            filter: blur(0.5px);
+            animation: floatShape 24s ease-in-out infinite alternate;
+        }
+
+        .dark .ambient-shape {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0.003) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.035);
+        }
+
+        html:not(.dark) .ambient-shape {
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.025) 0%, rgba(0, 0, 0, 0.003) 100%);
+            border: 1px solid rgba(0, 0, 0, 0.04);
+        }
+
+        @keyframes floatShape {
+            0% {
+                transform: translateY(0px) rotate(0deg);
+            }
+
+            50% {
+                transform: translateY(-16px) rotate(2deg);
+            }
+
+            100% {
+                transform: translateY(12px) rotate(-2deg);
+            }
+        }
+
+        .magnetic-btn {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s, color 0.2s;
+        }
+    </style>
+</head>
+
+<body
+    class="h-full flex flex-col font-sans antialiased bg-[#f8fafc] dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 selection:bg-zinc-200 dark:selection:bg-zinc-800 overflow-hidden transition-colors duration-200">
+
+    <!-- INTERACTIVE BACKGROUND CANVAS -->
+    <canvas id="bg-canvas" class="fixed inset-0 pointer-events-auto z-0 opacity-40"></canvas>
+
+    <!-- FLOATING GEOMETRIC SILHOUETTES -->
+    <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div class="ambient-shape w-[460px] h-[190px] -top-12 -left-16 rotate-[-12deg]"></div>
+        <div class="ambient-shape w-[540px] h-[240px] -bottom-16 -right-20 rotate-[14deg]"></div>
+        <div class="ambient-shape w-[300px] h-[300px] top-[40%] -right-16 rotate-[25deg]"></div>
+    </div>
+
+    <!-- MAIN APP CONTAINER -->
+    <div class="relative z-10 flex flex-col h-full">
+
+        <!-- TOP MINIMAL NAVIGATION BAR -->
+        <header class="glass-panel border-b shrink-0">
+            <div class="max-w-7xl mx-auto px-5 py-3 flex items-center justify-between">
+
+                <!-- Brandmark -->
+                <div class="flex items-center space-x-3 cursor-pointer" onclick="switchTab('dashboard')">
+                    <div
+                        class="w-7 h-7 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 flex items-center justify-center font-mono text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                        //
+                    </div>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <span
+                                class="font-semibold text-sm tracking-tight text-zinc-900 dark:text-white">JOURNAL</span>
+                            <span
+                                class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-200/60 dark:bg-zinc-900 border border-zinc-300 dark:border-white/[0.08] text-zinc-600 dark:text-zinc-400">Private</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status Badges & Controls -->
+                <div class="flex items-center space-x-3 font-mono text-xs">
+                    <!-- Safe Indicator -->
+                    <div id="sentinel-badge"
+                        class="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-900/90 border border-zinc-200 dark:border-white/[0.08] text-zinc-600 dark:text-zinc-400">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 inline-block"></span>
+                        <span class="text-[11px]">SAFE</span>
+                    </div>
+
+                    <!-- Vault Badge -->
+                    <div id="vault-badge"
+                        class="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-900/90 border border-zinc-200 dark:border-white/[0.08] text-zinc-600 dark:text-zinc-400">
+                        <span id="vault-status-icon" class="text-[11px]">🔒</span>
+                        <span id="vault-status-text" class="text-[11px]">LOCKED</span>
+                    </div>
+
+                    <!-- Theme Toggle Switch -->
+                    <button onclick="toggleTheme()" id="theme-toggle-btn" title="Toggle light/dark mode"
+                        class="p-1.5 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/[0.08] text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition">
+                        <span id="theme-icon" class="text-xs">☾</span>
+                    </button>
+
+                    <!-- User Account / Sign Out -->
+                    <div id="user-info"
+                        class="hidden flex items-center space-x-3 pl-3 border-l border-zinc-200 dark:border-white/[0.08]">
+                        <img id="user-avatar" referrerpolicy="no-referrer"
+                            class="w-6 h-6 rounded-full border border-zinc-300 dark:border-white/10 bg-zinc-200 dark:bg-zinc-800 object-cover"
+                            src="" alt="Avatar"
+                            onerror="this.src='https://api.dicebear.com/7.x/identicon/svg?seed=' + encodeURIComponent(window.currentUser?.email || 'user')">
+                        <span id="user-display-name"
+                            class="text-[11px] text-zinc-700 dark:text-zinc-300 max-w-[120px] truncate"></span>
+                        <button onclick="handleSignOut()"
+                            class="text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition">
+                            Sign Out
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- UNAUTHENTICATED AUTH SCREEN -->
+        <div id="auth-section" class="flex-1 flex items-center justify-center p-6">
+            <div class="w-full max-w-sm glass-panel rounded-xl p-8 border space-y-6 shadow-2xl relative">
+                <div class="space-y-2 text-center">
+                    <div
+                        class="w-10 h-10 mx-auto rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 flex items-center justify-center text-sm font-mono text-zinc-700 dark:text-zinc-300 mb-3">
+                        ⬡
+                    </div>
+                    <h2 class="text-lg font-semibold tracking-tight text-zinc-900 dark:text-white">Private Journal</h2>
+                    <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                        Encrypted personal notes and reflection assistant.
+                    </p>
+                </div>
+
+                <div class="space-y-3">
+                    <button id="google-auth-btn" onclick="handleGoogleSignIn()"
+                        class="magnetic-btn w-full py-2.5 px-4 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 font-medium text-xs rounded-lg flex items-center justify-center space-x-2.5 transition active:scale-[0.98] shadow-sm">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                            <path fill="#4285F4"
+                                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                            <path fill="#34A853"
+                                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                            <path fill="#FBBC05"
+                                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                            <path fill="#EA4335"
+                                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                        </svg>
+                        <span>Continue with Google</span>
+                    </button>
+                    <div id="auth-status-msg" class="text-[11px] text-center font-mono text-zinc-500">
+                        Connecting...
+                    </div>
+                </div>
+
+                <div
+                    class="pt-3 border-t border-zinc-200 dark:border-white/[0.06] text-[10px] font-mono text-zinc-500 text-center">
+                    Encrypted & Private
+                </div>
+            </div>
+        </div>
+
+        <!-- AUTHENTICATED WORKSPACE SECTION -->
+        <div id="app-section" class="hidden flex-1 flex overflow-hidden">
+
+            <!-- LEFT MINIMAL SIDEBAR (Vault & Notes List) -->
+            <aside
+                class="w-80 border-r border-zinc-200 dark:border-white/[0.06] bg-slate-50/90 dark:bg-[#0c0c0f]/90 backdrop-blur flex flex-col shrink-0">
+
+                <!-- Vault Passphrase Control -->
+                <div class="p-4 border-b border-zinc-200 dark:border-white/[0.06] space-y-2.5">
+                    <div
+                        class="flex items-center justify-between text-[11px] font-mono text-zinc-600 dark:text-zinc-400">
+                        <span>ENCRYPTED VAULT</span>
+                        <span id="vault-key-indicator" class="text-[10px] text-zinc-500">Locked</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <input type="password" id="vault-passphrase" placeholder="Passphrase..."
+                            class="flex-1 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-600 focus:outline-none focus:border-zinc-500 dark:focus:border-white/25 font-mono">
+                        <button onclick="toggleVaultLock()" id="vault-btn"
+                            class="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 font-medium text-xs rounded-lg transition font-mono shadow-sm">
+                            Unlock
+                        </button>
+                    </div>
+                </div>
+
+                <!-- History Header -->
+                <div
+                    class="px-4 pt-3 pb-2 border-b border-zinc-200/80 dark:border-white/[0.04] flex items-center justify-between">
+                    <span class="text-[11px] font-mono uppercase tracking-wider text-zinc-500">Saved Notes</span>
+                    <button onclick="window.loadJournalHistory()" title="Refresh"
+                        class="text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300 font-mono">
+                        ↻
+                    </button>
+                </div>
+
+                <!-- History Entries Stream -->
+                <div class="p-3 flex-1 overflow-y-auto space-y-2.5" id="history-feed">
+                    <div class="text-xs font-mono text-zinc-500 dark:text-zinc-600 text-center py-6">Loading notes...
+                    </div>
+                </div>
+            </aside>
+
+            <!-- MAIN WORKSPACE -->
+            <main class="flex-1 flex flex-col bg-white/60 dark:bg-[#09090b]/80 backdrop-blur overflow-hidden">
+
+                <!-- WORKSPACE TABS -->
+                <div
+                    class="flex items-center border-b border-zinc-200 dark:border-white/[0.06] px-6 pt-2 bg-slate-100/50 dark:bg-zinc-950/40 space-x-6 text-xs font-mono">
+                    <button id="tab-dashboard-btn" onclick="switchTab('dashboard')"
+                        class="pb-2.5 font-medium border-b-2 border-zinc-900 dark:border-white text-zinc-900 dark:text-white transition">
+                        [ OVERVIEW ]
+                    </button>
+                    <button id="tab-chat-btn" onclick="switchTab('chat')"
+                        class="pb-2.5 font-medium border-b-2 border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300 transition">
+                        [ CHAT ]
+                    </button>
+                    <button id="tab-audit-btn" onclick="switchTab('audit')"
+                        class="pb-2.5 font-medium border-b-2 border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300 transition">
+                        [ PATTERNS & REVIEW ]
+                    </button>
+                </div>
+
+                <!-- TAB 0: DASHBOARD OVERVIEW -->
+                <div id="tab-dashboard" class="flex-1 p-6 overflow-y-auto space-y-6">
+
+                    <!-- Dashboard Header Banner -->
+                    <div
+                        class="glass-card rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
+                                <span
+                                    class="text-xs font-mono uppercase text-zinc-500 dark:text-zinc-400 tracking-wider">Ready</span>
+                            </div>
+                            <h2 class="text-xl font-semibold text-zinc-900 dark:text-white tracking-tight"
+                                id="dash-greeting">Welcome back</h2>
+                            <p class="text-xs text-zinc-600 dark:text-zinc-400 max-w-xl">
+                                Private space to reflect, think through decisions, and spot recurring patterns.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button onclick="startNewReflection()"
+                                class="magnetic-btn px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 rounded-lg text-xs font-medium font-mono transition shadow-sm">
+                                + New Note
+                            </button>
+                            <button onclick="switchTab('audit')"
+                                class="magnetic-btn px-4 py-2 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-white/10 text-zinc-800 dark:text-zinc-200 rounded-lg text-xs font-medium font-mono transition shadow-sm">
+                                Check Patterns ➔
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Metrics Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="glass-card rounded-xl p-4 space-y-1">
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-500">Saved
+                                Notes</span>
+                            <div class="text-2xl font-semibold font-mono text-zinc-900 dark:text-white"
+                                id="kpi-total-entries">0</div>
+                            <span class="text-[10px] text-zinc-500 font-mono">In private storage</span>
+                        </div>
+
+                        <div class="glass-card rounded-xl p-4 space-y-1">
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-500">Encryption</span>
+                            <div class="text-sm font-semibold font-mono text-zinc-800 dark:text-zinc-200 mt-1">AES-256
+                            </div>
+                            <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">Passphrase
+                                protected</span>
+                        </div>
+
+                        <div class="glass-card rounded-xl p-4 space-y-1">
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-500">Protection</span>
+                            <div class="text-sm font-semibold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+                                Active</div>
+                            <span class="text-[10px] text-zinc-500 font-mono">Auto-redacts secrets</span>
+                        </div>
+
+                        <div class="glass-card rounded-xl p-4 space-y-1">
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-500">Trend
+                                Status</span>
+                            <div class="text-sm font-semibold font-mono text-zinc-800 dark:text-zinc-200 mt-1"
+                                id="kpi-trajectory-status">CONSISTENT</div>
+                            <span class="text-[10px] text-zinc-500 font-mono">Recent notes checked</span>
+                        </div>
+                    </div>
+
+                    <!-- Thought Starters -->
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                Thought Starters</h3>
+                            <span class="text-[10px] font-mono text-zinc-400 dark:text-zinc-600">Click to start
+                                writing</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div onclick="launchPrompt('I am evaluating technical tradeoffs and decisions. Help me test my assumptions and think this through.')"
+                                class="glass-card rounded-xl p-4 cursor-pointer hover:border-zinc-400 dark:hover:border-white/20 transition space-y-2 group">
+                                <div
+                                    class="text-xs font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-zinc-950 dark:group-hover:text-white font-mono flex items-center justify-between">
+                                    <span>⚡ Technical Decisions</span>
+                                    <span
+                                        class="text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-300 text-xs">➔</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                                    Pressure test architecture choices, trade-offs, and edge cases.
+                                </p>
+                            </div>
+
+                            <div onclick="launchPrompt('I have several competing priorities right now. Help me untangle what matters most.')"
+                                class="glass-card rounded-xl p-4 cursor-pointer hover:border-zinc-400 dark:hover:border-white/20 transition space-y-2 group">
+                                <div
+                                    class="text-xs font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-zinc-950 dark:group-hover:text-white font-mono flex items-center justify-between">
+                                    <span>🎯 Priorities & Focus</span>
+                                    <span
+                                        class="text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-300 text-xs">➔</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                                    Sort through multiple tasks and clarify your next concrete step.
+                                </p>
+                            </div>
+
+                            <div onclick="launchPrompt('Let us look at what is draining my time or energy this week. What blockers or friction am I dealing with?')"
+                                class="glass-card rounded-xl p-4 cursor-pointer hover:border-zinc-400 dark:hover:border-white/20 transition space-y-2 group">
+                                <div
+                                    class="text-xs font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-zinc-950 dark:group-hover:text-white font-mono flex items-center justify-between">
+                                    <span>🔋 Work & Blockers</span>
+                                    <span
+                                        class="text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-300 text-xs">➔</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                                    Reflect on blockers, context switching, and stress points.
+                                </p>
+                            </div>
+
+                            <div onclick="launchPrompt('Here is what happened today and what I am thinking about:')"
+                                class="glass-card rounded-xl p-4 cursor-pointer hover:border-zinc-400 dark:hover:border-white/20 transition space-y-2 group">
+                                <div
+                                    class="text-xs font-semibold text-zinc-800 dark:text-zinc-200 group-hover:text-zinc-950 dark:group-hover:text-white font-mono flex items-center justify-between">
+                                    <span>🌱 Free Writing</span>
+                                    <span
+                                        class="text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-300 text-xs">➔</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                                    Open reflection space to dump thoughts and organize your day.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Notes in Dashboard -->
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                Recent Reflections</h3>
+                            <button onclick="switchTab('chat')"
+                                class="text-[10px] font-mono text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition">
+                                Open Chat ➔
+                            </button>
+                        </div>
+                        <div id="dash-recent-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div
+                                class="glass-card rounded-xl p-5 text-center text-xs font-mono text-zinc-500 col-span-2 py-8">
+                                Loading recent notes...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 1: REFLECTION CHAT -->
+                <div id="tab-chat" class="hidden flex-1 flex flex-col overflow-hidden max-w-4xl w-full mx-auto">
+
+                    <!-- Messages Container -->
+                    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-3">
+                        <!-- Initial Message -->
+                        <div class="flex justify-start items-start space-x-2.5 my-2 max-w-[85%]">
+                            <div
+                                class="w-6 h-6 rounded-md bg-zinc-200 dark:bg-zinc-900 border border-zinc-300 dark:border-white/10 flex items-center justify-center text-[10px] font-mono text-zinc-600 dark:text-zinc-400 shrink-0 mt-0.5">
+                                AI
+                            </div>
+                            <div
+                                class="glass-card px-4 py-2.5 rounded-2xl rounded-tl-xs text-xs leading-relaxed text-zinc-800 dark:text-zinc-200 break-words font-sans shadow-sm">
+                                Hey. What's on your mind today? What are you working on or trying to figure out?
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input Console -->
+                    <div
+                        class="p-3 md:p-4 border-t border-zinc-200 dark:border-white/[0.06] bg-slate-50/90 dark:bg-zinc-950/80 backdrop-blur space-y-2">
+
+                        <!-- Redaction Notice -->
+                        <div id="client-sentinel-alert"
+                            class="hidden text-xs font-mono text-zinc-800 dark:text-zinc-300 bg-amber-50 dark:bg-zinc-900 border border-amber-300 dark:border-amber-500/40 p-2 rounded-lg flex items-center justify-between">
+                            <span class="flex items-center space-x-2">
+                                <span class="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400 animate-pulse"></span>
+                                <span>API key or token detected in input. It will be scrubbed automatically before
+                                    sending.</span>
+                            </span>
+                        </div>
+
+                        <!-- Compact Textarea Input Bar -->
+                        <div class="flex items-end space-x-2">
+                            <textarea id="chat-input" onkeydown="handleKeyDown(event)" oninput="handleInputPreflight()"
+                                rows="1"
+                                placeholder="Type your thoughts or notes... (Enter to send, Shift+Enter for new line)"
+                                class="flex-1 bg-white dark:bg-zinc-900/70 border border-zinc-300 dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-600 focus:outline-none focus:border-zinc-500 dark:focus:border-white/25 resize-none leading-relaxed shadow-sm min-h-[42px] max-h-[160px]"></textarea>
+
+                            <button id="send-chat-btn" onclick="sendChatMessage()"
+                                class="magnetic-btn h-[42px] px-4 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 rounded-xl font-medium text-xs transition flex items-center justify-center shrink-0 font-mono active:scale-95 shadow-sm">
+                                <span>Send ↵</span>
+                            </button>
+                        </div>
+
+                        <!-- Footer Actions -->
+                        <div class="flex justify-between items-center text-[11px] font-mono text-zinc-500 pt-0.5">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+                                <span>Encrypted Session</span>
+                            </div>
+                            <button onclick="generateAndSaveReflection()"
+                                class="magnetic-btn px-3 py-1 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-white/[0.1] text-zinc-700 dark:text-zinc-200 font-medium rounded-lg transition flex items-center space-x-1.5 text-xs shadow-sm">
+                                <span>Save Reflection</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: PATTERNS & REVIEW -->
+                <div id="tab-audit" class="hidden flex-1 p-6 overflow-y-auto space-y-6 max-w-4xl w-full mx-auto">
+                    <div class="glass-card rounded-xl p-6 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div class="space-y-1">
+                                <h3 class="text-sm font-semibold text-zinc-900 dark:text-white font-mono">REVIEW &
+                                    TRENDS</h3>
+                                <p class="text-xs text-zinc-600 dark:text-zinc-400">
+                                    Looks across your recent notes to spot recurring themes, changes in plans, or open
+                                    questions.
+                                </p>
+                            </div>
+                            <button onclick="runReviewAudit()" id="run-audit-btn"
+                                class="magnetic-btn px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 font-medium rounded-lg text-xs transition font-mono shrink-0 shadow-sm">
+                                Check Trends ➔
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Audit Results Section -->
+                    <div id="audit-results" class="hidden space-y-4">
+
+                        <!-- Drift Status -->
+                        <div id="drift-card" class="glass-card p-5 rounded-xl space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span
+                                    class="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Summary
+                                    & Observations</span>
+                                <span id="drift-pill"
+                                    class="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-white/10 text-zinc-800 dark:text-zinc-300">STATUS</span>
+                            </div>
+                            <p id="drift-analysis-text"
+                                class="text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed font-sans"></p>
+                        </div>
+
+                        <!-- Grid for Conflicts & Questions -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="glass-card p-5 rounded-xl space-y-3">
+                                <h4
+                                    class="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                    Potential Conflicts / Open Items</h4>
+                                <ul id="conflicts-list"
+                                    class="space-y-2 text-xs text-zinc-800 dark:text-zinc-300 font-mono"></ul>
+                            </div>
+
+                            <div class="glass-card p-5 rounded-xl space-y-3">
+                                <h4
+                                    class="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                    Things to Think About</h4>
+                                <ul id="socratic-questions-list"
+                                    class="space-y-2 text-xs text-zinc-800 dark:text-zinc-300 font-sans"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- SCRIPT 1: FIREBASE & AUTH LOGIC -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+        async function initAuth() {
+            const authStatus = document.getElementById('auth-status-msg');
+            try {
+                const res = await fetch('/api/config');
+                if (!res.ok) throw new Error('Could not retrieve auth configuration');
+                const firebaseConfig = await res.json();
+
+                const app = initializeApp(firebaseConfig);
+                window.auth = getAuth(app);
+                window.googleProvider = new GoogleAuthProvider();
+
+                if (authStatus) authStatus.textContent = 'Ready.';
+
+                onAuthStateChanged(window.auth, async (user) => {
+                    if (typeof window.resetUserState === 'function') {
+                        window.resetUserState();
+                    }
+
+                    if (user) {
+                        window.currentUser = user;
+                        window.idToken = await user.getIdToken();
+                        document.getElementById('auth-section').classList.add('hidden');
+                        document.getElementById('app-section').classList.remove('hidden');
+                        document.getElementById('user-info').classList.remove('hidden');
+                        document.getElementById('user-display-name').textContent = user.displayName || user.email;
+
+                        const avatarEl = document.getElementById('user-avatar');
+                        avatarEl.referrerPolicy = "no-referrer";
+                        avatarEl.src = user.photoURL || ('https://api.dicebear.com/7.x/identicon/svg?seed=' + encodeURIComponent(user.email || 'user'));
+
+                        const dashGreeting = document.getElementById('dash-greeting');
+                        if (dashGreeting) dashGreeting.textContent = `Welcome back, ${user.displayName || user.email?.split('@')[0] || 'Friend'}`;
+
+                        window.loadJournalHistory();
+                    } else {
+                        window.currentUser = null;
+                        window.idToken = null;
+                        document.getElementById('auth-section').classList.remove('hidden');
+                        document.getElementById('app-section').classList.add('hidden');
+                        document.getElementById('user-info').classList.add('hidden');
+                    }
+                });
+            } catch (err) {
+                console.error("Auth init failure:", err);
+                if (authStatus) authStatus.textContent = "Auth connection error.";
+            }
+        }
+
+        window.handleGoogleSignIn = async function () {
+            if (!window.auth || !window.googleProvider) {
+                alert("Auth proxy not ready yet.");
+                return;
+            }
+            try {
+                await signInWithPopup(window.auth, window.googleProvider);
+            } catch (err) {
+                alert("Sign-in failed: " + err.message);
+            }
+        };
+
+        window.handleSignOut = async function () {
+            if (typeof window.resetUserState === 'function') {
+                window.resetUserState();
+            }
+            if (window.auth) {
+                await signOut(window.auth);
+            }
+        };
+
+        initAuth();
+    </script>
+
+    <!-- SCRIPT 2: THEME & PARTICLES MATRIX -->
+    <script>
+        // Theme Toggle
+        function applyTheme(isDark) {
+            document.documentElement.classList.toggle('dark', isDark);
+            const iconEl = document.getElementById('theme-icon');
+            if (iconEl) iconEl.textContent = isDark ? '☾' : '☀';
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        }
+
+        function toggleTheme() {
+            const isDark = !document.documentElement.classList.contains('dark');
+            applyTheme(isDark);
+        }
+
+        // Initialize Theme from localStorage or system preference
+        (function initTheme() {
+            const saved = localStorage.getItem('theme');
+            if (saved) {
+                applyTheme(saved === 'dark');
+            } else {
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                applyTheme(prefersDark);
+            }
+        })();
+
+        // Canvas Particles
+        (function initParticleCanvas() {
+            const canvas = document.getElementById('bg-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let width = canvas.width = window.innerWidth;
+            let height = canvas.height = window.innerHeight;
+
+            const spacing = 32;
+            let dots = [];
+            let mouseX = -9999;
+            let mouseY = -9999;
+            const repulsionRadius = 100;
+            const repulsionStrength = 18;
+
+            function createDots() {
+                dots = [];
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+                const cols = Math.ceil(width / spacing);
+                const rows = Math.ceil(height / spacing);
+
+                for (let r = 0; r <= rows; r++) {
+                    for (let c = 0; c <= cols; c++) {
+                        const baseX = c * spacing;
+                        const baseY = r * spacing;
+                        dots.push({
+                            baseX,
+                            baseY,
+                            x: baseX,
+                            y: baseY,
+                            vx: 0,
+                            vy: 0,
+                            alpha: 0.10 + ((r + c) % 4) * 0.03
+                        });
+                    }
+                }
+            }
+
+            window.addEventListener('resize', createDots);
+            window.addEventListener('mousemove', (e) => {
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+            });
+            window.addEventListener('mouseleave', () => {
+                mouseX = -9999;
+                mouseY = -9999;
+            });
+
+            createDots();
+
+            function render() {
+                ctx.clearRect(0, 0, width, height);
+                const isDark = document.documentElement.classList.contains('dark');
+                const dotColor = isDark ? '255, 255, 255' : '15, 23, 42';
+
+                for (let i = 0; i < dots.length; i++) {
+                    const dot = dots[i];
+                    const dx = dot.baseX - mouseX;
+                    const dy = dot.baseY - mouseY;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    let targetX = dot.baseX;
+                    let targetY = dot.baseY;
+
+                    if (dist < repulsionRadius) {
+                        const force = (1 - dist / repulsionRadius) * repulsionStrength;
+                        const angle = Math.atan2(dy, dx);
+                        targetX += Math.cos(angle) * force;
+                        targetY += Math.sin(angle) * force;
+                    }
+
+                    dot.x += (targetX - dot.x) * 0.15;
+                    dot.y += (targetY - dot.y) * 0.15;
+
+                    ctx.fillStyle = `rgba(${dotColor}, ${dot.alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(dot.x, dot.y, 1.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                requestAnimationFrame(render);
+            }
+
+            requestAnimationFrame(render);
+        })();
+
+        // Magnetic Buttons
+        document.querySelectorAll('.magnetic-btn').forEach(btn => {
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = e.clientX - rect.left - rect.width / 2;
+                const y = e.clientY - rect.top - rect.height / 2;
+                btn.style.transform = `translate(${x * 0.1}px, ${y * 0.1}px)`;
+            });
+            btn.addEventListener('mouseleave', () => {
+                btn.style.transform = 'translate(0px, 0px)';
+            });
+        });
+    </script>
+
+    <!-- SCRIPT 3: APPLICATION LOGIC & ZERO-KNOWLEDGE ENCRYPTION -->
+    <script>
+        let chatHistory = [];
+        let activeVaultKey = null;
+        let cachedJournals = [];
+
+        window.resetUserState = function () {
+            chatHistory = [];
+            activeVaultKey = null;
+            cachedJournals = [];
+
+            const chatContainer = document.getElementById('chat-messages');
+            if (chatContainer) {
+                chatContainer.innerHTML = `
+                    <div class="flex justify-start items-start space-x-2.5 my-2 max-w-[85%]">
+                        <div class="w-6 h-6 rounded-md bg-zinc-200 dark:bg-zinc-900 border border-zinc-300 dark:border-white/10 flex items-center justify-center text-[10px] font-mono text-zinc-600 dark:text-zinc-400 shrink-0 mt-0.5">
+                            AI
+                        </div>
+                        <div class="glass-card px-4 py-2.5 rounded-2xl rounded-tl-xs text-xs leading-relaxed text-zinc-800 dark:text-zinc-200 break-words font-sans shadow-sm">
+                            Hey. What's on your mind today? What are you working on or trying to figure out?
+                        </div>
+                    </div>
+                `;
+            }
+
+            const passInput = document.getElementById('vault-passphrase');
+            if (passInput) passInput.value = '';
+            const statusIcon = document.getElementById('vault-status-icon');
+            if (statusIcon) statusIcon.textContent = '🔒';
+            const statusText = document.getElementById('vault-status-text');
+            if (statusText) statusText.textContent = 'LOCKED';
+            const vaultBtn = document.getElementById('vault-btn');
+            if (vaultBtn) {
+                vaultBtn.textContent = 'Unlock';
+                vaultBtn.className = "px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 font-medium text-xs rounded-lg transition font-mono shadow-sm";
+            }
+
+            const chatInput = document.getElementById('chat-input');
+            if (chatInput) chatInput.value = '';
+            const sentinelAlert = document.getElementById('client-sentinel-alert');
+            if (sentinelAlert) sentinelAlert.classList.add('hidden');
+
+            const auditResults = document.getElementById('audit-results');
+            if (auditResults) auditResults.classList.add('hidden');
+
+            const feedEl = document.getElementById('history-feed');
+            if (feedEl) feedEl.innerHTML = '<div class="text-xs font-mono text-zinc-500 dark:text-zinc-600 text-center py-6">Loading notes...</div>';
+            const dashRecentEl = document.getElementById('dash-recent-list');
+            if (dashRecentEl) dashRecentEl.innerHTML = '<div class="glass-card rounded-xl p-5 text-center text-xs font-mono text-zinc-500 col-span-2 py-8">Loading recent notes...</div>';
+            const kpiTotalEl = document.getElementById('kpi-total-entries');
+            if (kpiTotalEl) kpiTotalEl.textContent = '0';
+            const kpiTraj = document.getElementById('kpi-trajectory-status');
+            if (kpiTraj) kpiTraj.textContent = 'CONSISTENT';
+
+            switchTab('dashboard');
+        };
+
+        const SENTINEL_PATTERNS = [
+            /AIza[0-9A-Za-z-_]{35}/g,
+            /(?:ghp|gho|ghu|ghs|ghr)_[0-9a-zA-Z]{36}|github_pat_[0-9a-zA-Z_]{82}/g,
+            /eyJ[A-Za-z0-9-_=]+\.[A-Za-z0-9-_=]+\.[A-Za-z0-9-_.+/=]*/g,
+            /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z ]+ )?PRIVATE KEY-----/g,
+            /AKIA[0-9A-Z]{16}/g
+        ];
+
+        function scrubClientText(text) {
+            if (!text || typeof text !== 'string') return { scrubbed: '', matched: false };
+            let scrubbed = text;
+            let matched = false;
+            for (const pattern of SENTINEL_PATTERNS) {
+                if (pattern.test(scrubbed)) {
+                    matched = true;
+                    scrubbed = scrubbed.replace(pattern, '[REDACTED_KEY]');
+                }
+            }
+            return { scrubbed, matched };
+        }
+
+        function handleInputPreflight() {
+            const inputEl = document.getElementById('chat-input');
+            const alertEl = document.getElementById('client-sentinel-alert');
+            const { matched } = scrubClientText(inputEl.value);
+            if (matched) {
+                alertEl.classList.remove('hidden');
+            } else {
+                alertEl.classList.add('hidden');
+            }
+        }
+
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendChatMessage();
+            }
+        }
+
+        function switchTab(tab) {
+            const tabDash = document.getElementById('tab-dashboard');
+            const tabChat = document.getElementById('tab-chat');
+            const tabAudit = document.getElementById('tab-audit');
+            const btnDash = document.getElementById('tab-dashboard-btn');
+            const btnChat = document.getElementById('tab-chat-btn');
+            const btnAudit = document.getElementById('tab-audit-btn');
+
+            [tabDash, tabChat, tabAudit].forEach(t => t?.classList.add('hidden'));
+            [btnDash, btnChat, btnAudit].forEach(b => {
+                if (b) b.className = "pb-2.5 font-medium border-b-2 border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300 transition";
+            });
+
+            if (tab === 'dashboard') {
+                tabDash.classList.remove('hidden');
+                btnDash.className = "pb-2.5 font-medium border-b-2 border-zinc-900 dark:border-white text-zinc-900 dark:text-white transition";
+            } else if (tab === 'chat') {
+                tabChat.classList.remove('hidden');
+                btnChat.className = "pb-2.5 font-medium border-b-2 border-zinc-900 dark:border-white text-zinc-900 dark:text-white transition";
+            } else {
+                tabAudit.classList.remove('hidden');
+                btnAudit.className = "pb-2.5 font-medium border-b-2 border-zinc-900 dark:border-white text-zinc-900 dark:text-white transition";
+            }
+        }
+
+        function startNewReflection() {
+            chatHistory = [];
+            document.getElementById('chat-messages').innerHTML = `
+                <div class="flex justify-start items-start space-x-2.5 my-2 max-w-[85%]">
+                    <div class="w-6 h-6 rounded-md bg-zinc-200 dark:bg-zinc-900 border border-zinc-300 dark:border-white/10 flex items-center justify-center text-[10px] font-mono text-zinc-600 dark:text-zinc-400 shrink-0 mt-0.5">
+                        AI
+                    </div>
+                    <div class="glass-card px-4 py-2.5 rounded-2xl rounded-tl-xs text-xs leading-relaxed text-zinc-800 dark:text-zinc-200 break-words font-sans shadow-sm">
+                        New session started. What thoughts or decisions are you working through?
+                    </div>
+                </div>
+            `;
+            switchTab('chat');
+            document.getElementById('chat-input').focus();
+        }
+
+        function launchPrompt(promptText) {
+            switchTab('chat');
+            const inputEl = document.getElementById('chat-input');
+            inputEl.value = promptText;
+            inputEl.focus();
+        }
+
+        // -------------------------------------------------------------------------
+        // WEB CRYPTO AES-GCM-256 ZERO-KNOWLEDGE ENGINE
+        // -------------------------------------------------------------------------
+        async function deriveKeyFromPassphrase(passphrase, saltBytes) {
+            const enc = new TextEncoder();
+            const keyMaterial = await window.crypto.subtle.importKey(
+                'raw',
+                enc.encode(passphrase),
+                { name: 'PBKDF2' },
+                false,
+                ['deriveKey']
+            );
+            return window.crypto.subtle.deriveKey(
+                {
+                    name: 'PBKDF2',
+                    salt: saltBytes,
+                    iterations: 100000,
+                    hash: 'SHA-256'
+                },
+                keyMaterial,
+                { name: 'AES-GCM', length: 256 },
+                false,
+                ['encrypt', 'decrypt']
+            );
+        }
+
+        async function encryptPayload(plainText, passphrase) {
+            const enc = new TextEncoder();
+            const salt = window.crypto.getRandomValues(new Uint8Array(16));
+            const iv = window.crypto.getRandomValues(new Uint8Array(12));
+            const key = await deriveKeyFromPassphrase(passphrase, salt);
+
+            const encryptedBuffer = await window.crypto.subtle.encrypt(
+                { name: 'AES-GCM', iv: iv },
+                key,
+                enc.encode(plainText)
+            );
+
+            return {
+                encryptedData: btoa(String.fromCharCode(...new Uint8Array(encryptedBuffer))),
+                iv: btoa(String.fromCharCode(...iv)),
+                salt: btoa(String.fromCharCode(...salt))
+            };
+        }
+
+        async function decryptPayload(cipherBase64, ivBase64, saltBase64, passphrase) {
+            const cipherBytes = Uint8Array.from(atob(cipherBase64), c => c.charCodeAt(0));
+            const ivBytes = Uint8Array.from(atob(ivBase64), c => c.charCodeAt(0));
+            const saltBytes = Uint8Array.from(atob(saltBase64), c => c.charCodeAt(0));
+
+            const key = await deriveKeyFromPassphrase(passphrase, saltBytes);
+
+            const decryptedBuffer = await window.crypto.subtle.decrypt(
+                { name: 'AES-GCM', iv: ivBytes },
+                key,
+                cipherBytes
+            );
+
+            return new TextDecoder().decode(decryptedBuffer);
+        }
+
+        function toggleVaultLock() {
+            const passInput = document.getElementById('vault-passphrase').value;
+            const statusIcon = document.getElementById('vault-status-icon');
+            const statusText = document.getElementById('vault-status-text');
+            const btn = document.getElementById('vault-btn');
+
+            if (!passInput) {
+                alert("Enter a passphrase to unlock your notes.");
+                return;
+            }
+
+            if (activeVaultKey) {
+                activeVaultKey = null;
+                statusIcon.textContent = '🔒';
+                statusText.textContent = 'LOCKED';
+                btn.textContent = 'Unlock';
+                btn.className = "px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 font-medium text-xs rounded-lg transition font-mono shadow-sm";
+                window.loadJournalHistory();
+            } else {
+                activeVaultKey = passInput;
+                statusIcon.textContent = '🔓';
+                statusText.textContent = 'UNLOCKED';
+                btn.textContent = 'Lock';
+                btn.className = "px-3 py-1.5 bg-zinc-200 hover:bg-zinc-300 text-zinc-900 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-200 font-medium text-xs rounded-lg transition font-mono shadow-sm";
+                window.loadJournalHistory();
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // CHAT CLIENT
+        // -------------------------------------------------------------------------
+        async function sendChatMessage() {
+            const inputEl = document.getElementById('chat-input');
+            const text = inputEl.value.trim();
+            if (!text) return;
+
+            const { scrubbed, matched } = scrubClientText(text);
+
+            chatHistory.push({ role: 'user', content: scrubbed });
+            appendChatMessage('user', scrubbed);
+            inputEl.value = '';
+            document.getElementById('client-sentinel-alert').classList.add('hidden');
+
+            const sendBtn = document.getElementById('send-chat-btn');
+            sendBtn.disabled = true;
+            sendBtn.innerHTML = `<span>...</span>`;
+
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${window.idToken}`
+                    },
+                    body: JSON.stringify({ messages: chatHistory })
+                });
+
+                const data = await res.json();
+                const replyContent = data.reply || data.error || 'Reflection processed.';
+                chatHistory.push({ role: 'assistant', content: replyContent });
+                appendChatMessage('assistant', replyContent);
+            } catch (err) {
+                appendChatMessage('assistant', "Error: " + (err.message || 'Unknown error'));
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.innerHTML = `<span>Send ↵</span>`;
+            }
+        }
+
+        function appendChatMessage(role, content) {
+            const container = document.getElementById('chat-messages');
+            const msgDiv = document.createElement('div');
+
+            const safeContent = escapeHtml(content || '');
+
+            if (role === 'user') {
+                msgDiv.className = "flex justify-end my-2";
+                msgDiv.innerHTML = `
+                    <div class="max-w-[75%] px-4 py-2.5 rounded-2xl rounded-tr-xs bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 text-xs leading-relaxed break-words font-sans shadow-sm">
+                        ${safeContent}
+                    </div>
+                `;
+            } else {
+                msgDiv.className = "flex justify-start items-start space-x-2.5 my-2 max-w-[85%]";
+                msgDiv.innerHTML = `
+                    <div class="w-6 h-6 rounded-md bg-zinc-200 dark:bg-zinc-900 border border-zinc-300 dark:border-white/10 flex items-center justify-center text-[10px] font-mono text-zinc-600 dark:text-zinc-400 shrink-0 mt-0.5">
+                        AI
+                    </div>
+                    <div class="glass-card px-4 py-2.5 rounded-2xl rounded-tl-xs text-xs leading-relaxed text-zinc-800 dark:text-zinc-200 break-words font-sans shadow-sm">
+                        ${safeContent}
+                    </div>
+                `;
+            }
+
+            container.appendChild(msgDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // -------------------------------------------------------------------------
+        // PERSISTENCE & HISTORY
+        // -------------------------------------------------------------------------
+        async function generateAndSaveReflection() {
+            if (chatHistory.length === 0) {
+                alert("Write a reflection before saving.");
+                return;
+            }
+
+            if (!activeVaultKey) {
+                alert("Enter a passphrase and unlock your vault first.");
+                return;
+            }
+
+            const fullTranscript = chatHistory.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n');
+
+            try {
+                const sumRes = await fetch('/api/summarize', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${window.idToken}`
+                    },
+                    body: JSON.stringify({ transcript: fullTranscript })
+                });
+                const summaryData = await sumRes.json();
+
+                const encryptedEnvelope = await encryptPayload(fullTranscript, activeVaultKey);
+
+                const saveRes = await fetch('/api/journals', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${window.idToken}`
+                    },
+                    body: JSON.stringify({
+                        encryptedTranscript: encryptedEnvelope.encryptedData,
+                        iv: encryptedEnvelope.iv,
+                        salt: encryptedEnvelope.salt,
+                        summary: summaryData.summary || 'Reflection Entry',
+                        actionableTakeaways: summaryData.actionableTakeaways || [],
+                        moodTags: summaryData.moodTags || []
+                    })
+                });
+
+                if (saveRes.ok) {
+                    // Reset chat session to a clean state to prevent database bloat
+                    chatHistory = [];
+                    const chatContainer = document.getElementById('chat-messages');
+                    if (chatContainer) {
+                        chatContainer.innerHTML = `
+                            <div class="flex justify-start items-start space-x-2.5 my-2 max-w-[85%]">
+                                <div class="w-6 h-6 rounded-md bg-zinc-200 dark:bg-zinc-900 border border-zinc-300 dark:border-white/10 flex items-center justify-center text-[10px] font-mono text-zinc-600 dark:text-zinc-400 shrink-0 mt-0.5">
+                                    AI
+                                </div>
+                                <div class="glass-card px-4 py-2.5 rounded-2xl rounded-tl-xs text-xs leading-relaxed text-zinc-800 dark:text-zinc-200 break-words font-sans shadow-sm">
+                                    Note saved! What's next on your mind?
+                                </div>
+                            </div>
+                        `;
+                    }
+                    const inputEl = document.getElementById('chat-input');
+                    if (inputEl) inputEl.value = '';
+
+                    alert("Note saved.");
+                    window.loadJournalHistory();
+                }
+            } catch (err) {
+                alert("Failed to save: " + (err.message || 'Unknown error'));
+            }
+        }
+
+        window.loadJournalHistory = async function () {
+            if (!window.idToken) return;
+
+            const feedEl = document.getElementById('history-feed');
+            const dashRecentEl = document.getElementById('dash-recent-list');
+            const kpiTotalEl = document.getElementById('kpi-total-entries');
+
+            feedEl.innerHTML = '<div class="text-xs font-mono text-zinc-500 dark:text-zinc-600 text-center py-4">Fetching notes...</div>';
+
+            try {
+                const res = await fetch('/api/journals', {
+                    headers: { 'Authorization': `Bearer ${window.idToken}` }
+                });
+                const data = await res.json();
+                cachedJournals = data.journals || [];
+
+                if (kpiTotalEl) kpiTotalEl.textContent = cachedJournals.length;
+
+                if (!cachedJournals || cachedJournals.length === 0) {
+                    feedEl.innerHTML = '<div class="text-xs font-mono text-zinc-500 dark:text-zinc-600 text-center py-4">No saved notes found.</div>';
+                    if (dashRecentEl) {
+                        dashRecentEl.innerHTML = '<div class="glass-card rounded-xl p-5 text-center text-xs font-mono text-zinc-500 col-span-2 py-8">No saved reflections yet. Start a new note from the thought starters above.</div>';
+                    }
+                    return;
+                }
+
+                feedEl.innerHTML = '';
+                if (dashRecentEl) dashRecentEl.innerHTML = '';
+
+                for (let i = 0; i < cachedJournals.length; i++) {
+                    const journal = cachedJournals[i];
+                    const card = document.createElement('div');
+                    card.className = "glass-card rounded-xl p-3 space-y-2 text-xs";
+
+                    let transcriptView = `<span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-600 italic">[Encrypted • Unlock Vault]</span>`;
+
+                    if (activeVaultKey && journal.encryptedTranscript) {
+                        try {
+                            const decrypted = await decryptPayload(
+                                journal.encryptedTranscript,
+                                journal.iv,
+                                journal.salt,
+                                activeVaultKey
+                            );
+                            transcriptView = `<p class="text-[11px] font-mono text-zinc-800 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-950/80 p-2 rounded border border-zinc-200 dark:border-white/[0.04] whitespace-pre-wrap">${escapeHtml(decrypted)}</p>`;
+                        } catch (e) {
+                            transcriptView = `<span class="text-[10px] font-mono text-rose-500 dark:text-rose-400/80 italic">[Decryption Failed: Key Mismatch]</span>`;
+                        }
+                    }
+
+                    const moodBadges = (journal.moodTags || []).map(m => `<span class="px-1.5 py-0.5 bg-zinc-200/70 dark:bg-zinc-900 border border-zinc-300 dark:border-white/[0.06] text-[10px] font-mono text-zinc-700 dark:text-zinc-400 rounded">${escapeHtml(m)}</span>`).join(' ');
+
+                    card.innerHTML = `
+                        <div class="flex justify-between items-center text-[10px] font-mono text-zinc-500">
+                            <span>${new Date(journal.createdAt).toLocaleDateString()}</span>
+                            <div class="flex space-x-1">${moodBadges}</div>
+                        </div>
+                        <p class="text-xs text-zinc-900 dark:text-zinc-200 font-medium">${escapeHtml(journal.summary || '')}</p>
+                        ${transcriptView}
+                    `;
+
+                    feedEl.appendChild(card);
+
+                    // Render top 4 items in Dashboard
+                    if (dashRecentEl && i < 4) {
+                        const dashCard = document.createElement('div');
+                        dashCard.className = "glass-card rounded-xl p-5 space-y-3";
+
+                        const takeawaysList = (journal.actionableTakeaways || []).map(t => `<li class="text-[11px] text-zinc-600 dark:text-zinc-400">• ${escapeHtml(t)}</li>`).join('');
+
+                        dashCard.innerHTML = `
+                            <div class="flex justify-between items-center text-[10px] font-mono text-zinc-500">
+                                <span>${new Date(journal.createdAt).toLocaleString()}</span>
+                                <div class="flex space-x-1">${moodBadges}</div>
+                            </div>
+                            <h4 class="text-xs font-semibold text-zinc-900 dark:text-zinc-200">${escapeHtml(journal.summary || '')}</h4>
+                            ${takeawaysList ? `<ul class="space-y-1 pt-1 border-t border-zinc-200 dark:border-white/[0.04]">${takeawaysList}</ul>` : ''}
+                            <div class="pt-1">${transcriptView}</div>
+                        `;
+                        dashRecentEl.appendChild(dashCard);
+                    }
+                }
+            } catch (err) {
+                feedEl.innerHTML = '<div class="text-xs font-mono text-zinc-500 dark:text-zinc-600 text-center py-4">Error loading notes.</div>';
+            }
+        };
+
+        // -------------------------------------------------------------------------
+        // PATTERNS & REVIEW
+        // -------------------------------------------------------------------------
+        async function runReviewAudit() {
+            const activeDraft = chatHistory.map(m => m.content).join('\n');
+            if (!activeDraft) {
+                alert("Write a few thoughts in the Chat tab first before checking trends.");
+                return;
+            }
+
+            const auditBtn = document.getElementById('run-audit-btn');
+            auditBtn.disabled = true;
+            auditBtn.textContent = 'Analyzing...';
+
+            try {
+                const res = await fetch('/api/socratic-audit', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${window.idToken}`
+                    },
+                    body: JSON.stringify({ currentDraft: activeDraft })
+                });
+
+                const contentType = res.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    throw new Error('Server returned HTML instead of JSON. Please restart the backend server in terminal (Ctrl+C then npm start).');
+                }
+
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Server error during analysis');
+
+                const audit = data.audit || data;
+
+                document.getElementById('audit-results').classList.remove('hidden');
+
+                const driftPill = document.getElementById('drift-pill');
+                const kpiTraj = document.getElementById('kpi-trajectory-status');
+                if (audit.cognitiveDriftDetected) {
+                    driftPill.textContent = 'CHANGES NOTICED';
+                    driftPill.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-amber-100 dark:bg-zinc-900 border border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-300';
+                    if (kpiTraj) kpiTraj.textContent = 'UPDATED';
+                } else {
+                    driftPill.textContent = 'CONSISTENT';
+                    driftPill.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-100 dark:bg-zinc-900 border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300';
+                    if (kpiTraj) kpiTraj.textContent = 'CONSISTENT';
+                }
+
+                document.getElementById('drift-analysis-text').textContent = audit.driftAnalysis || 'Everything looks consistent with past notes.';
+
+                const conflictsList = document.getElementById('conflicts-list');
+                conflictsList.innerHTML = (audit.conflictingPriorities || []).length > 0
+                    ? (audit.conflictingPriorities || []).map(c => `<li>• ${escapeHtml(c)}</li>`).join('')
+                    : '<li class="text-zinc-500">None detected.</li>';
+
+                const questionsList = document.getElementById('socratic-questions-list');
+                questionsList.innerHTML = (audit.socraticQuestions || []).length > 0
+                    ? (audit.socraticQuestions || []).map(q => `<li class="p-2 rounded bg-zinc-100 dark:bg-zinc-950/60 border border-zinc-200 dark:border-white/[0.04] text-xs text-zinc-800 dark:text-zinc-300">${escapeHtml(q)}</li>`).join('')
+                    : '<li class="text-zinc-500">No open questions.</li>';
+
+            } catch (err) {
+                alert("Analysis: " + (err.message || 'Unknown error'));
+            } finally {
+                auditBtn.disabled = false;
+                auditBtn.textContent = 'Check Trends ➔';
+            }
+        }
+        window.runReviewAudit = runReviewAudit;
+        window.runSocraticAudit = runReviewAudit;
+    </script>
+</body>
+
+</html>
